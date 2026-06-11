@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>القلعة المهجورة - Castle of Ink</title>
+    <style>
+        body {
+            margin: 0; padding: 0;
+            background-color: #050403; color: #c4b5a2;
+            font-family: 'Courier New', Courier, monospace; overflow: hidden;
+            user-select: none; touch-action: none; direction: rtl;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+        #ui-layer {
+            position: absolute; top: 15px; left: 15px; right: 15px;
+            z-index: 10; pointer-events: none; display: flex; justify-content: space-between;
+        }
+        #objective {
+            background: rgba(25, 20, 15, 0.85); padding: 10px 15px; 
+            border-left: 4px solid #8c2720; border-radius: 2px;
+            max-width: 60%; text-shadow: 1px 1px 3px #000; box-shadow: inset 0 0 8px #000;
+        }
+        #stats-ui {
+            background: rgba(20, 16, 12, 0.9); padding: 10px 15px;
+            border-radius: 3px; border: 1px solid #3a2e24;
+        }
+        /* أزرار التحكم باللمس والجوال */
+        #joystick-container {
+            position: absolute; bottom: 40px; left: 40px;
+            width: 85px; height: 85px; background: rgba(35, 28, 22, 0.4);
+            border: 2px solid #4a3b2c; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; z-index: 20;
+        }
+        #joystick-knob {
+            width: 32px; height: 32px; background: #2b2017;
+            border: 1px solid #5c4735; border-radius: 50%; position: absolute;
+        }
+        #shoot-btn {
+            position: absolute; bottom: 45px; right: 45px;
+            width: 75px; height: 75px; background: rgba(74, 53, 37, 0.5);
+            border: 2px solid #3a2e24; border-radius: 50%;
+            z-index: 20; color: #c4b5a2; font-weight: bold;
+            display: flex; justify-content: center; align-items: center;
+            text-shadow: 1px 1px 2px #000; box-shadow: 0 0 10px rgba(0,0,0,0.6);
+        }
+        #aim-touch-zone { position: absolute; top: 0; right: 0; width: 55vw; height: 100vh; z-index: 5; }
+        
+        /* شاشات اللعبة الرئيسية */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #0f0c0a; z-index: 100;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .screen h1 { font-size: 2.5rem; color: #8c2720; margin-bottom: 10px; text-shadow: 2px 2px 4px #000; text-align: center;}
+        .screen p { font-size: 1rem; color: #9c8e7c; margin-bottom: 25px; max-width: 75%; text-align: center; }
+        .btn {
+            background: #2b1210; color: #c4b5a2; border: 2px solid #54201c;
+            padding: 10px 35px; font-size: 1rem; cursor: pointer; font-weight: bold;
+        }
+        .btn:hover { background: #54201c; color: #fff; }
+        .hidden { display: none !important; }
+
+        /* نافذة المطورين المحدثة */
+        #credits-btn {
+            position: absolute; top: 20px; left: 20px; width: 35px; height: 35px;
+            background: rgba(74, 53, 37, 0.6); border: 1px solid #54201c;
+            color: #c4b5a2; font-weight: bold; font-size: 1.1rem; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            border-radius: 4px; z-index: 110; box-shadow: 0 0 8px #000;
+        }
+        #credits-popup {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(10, 8, 6, 0.95); z-index: 120;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center;
+        }
+        #credits-popup h2 { font-size: 1.8rem; color: #8c2720; margin: 10px 0; }
+        #credits-popup h3 { font-size: 1.5rem; color: #aa9c8a; margin: 10px 0 25px 0; }
+
+        /* نافذة تشغيل تسجيل الدكتور أ.د */
+        #audio-disc-ui {
+            position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 12, 10, 0.9); border: 1px solid #8c2720;
+            padding: 15px; border-radius: 4px; text-align: center; z-index: 30;
+            max-width: 80%; box-shadow: 0 0 15px rgba(140, 39, 32, 0.4);
+        }
+        #disc-text { color: #ffaa00; font-size: 1rem; font-style: italic; margin-bottom: 10px; }
+
+        /* واجهة المواجهة الأخيرة مع المسخ الأعور بالهيئة المعدلة */
+        #jumpscare-overlay {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000; z-index: 150; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; opacity: 0; pointer-events: none;
+            transition: opacity 0.15s ease-in-out;
+        }
+        
+        /* هيئة جسم المسخ الأسود بالكامل مع القبعة الطويلة والوشاح */
+        #boss-silhouette {
+            width: 200px; height: 350px; position: relative; display: flex; flex-direction: column; align-items: center;
+        }
+        #boss-hat { width: 70px; height: 90px; background: #080706; border: 2px solid #1a1512; border-bottom: 6px solid #110d0a; border-radius: 4px 4px 0 0; }
+        #boss-face { width: 90px; height: 100px; background: #000000; border-radius: 40%; position: relative; box-shadow: 0 0 25px rgba(0,0,0,1); margin-top: -5px; }
+        
+        /* تطبيق نظام العينين الصحيح للمسخ الأعور */
+        #boss-eye-left { position: absolute; top: 35px; left: 18px; width: 16px; height: 16px; background: #ff5500; border-radius: 50%; box-shadow: 0 0 20px #ff2200, 0 0 5px #fff; } /* العين اليسرى المشتعلة */
+        #boss-eye-right { position: absolute; top: 35px; right: 18px; width: 16px; height: 16px; background: #000000; border-radius: 50%; } /* العين اليمنى المصابة والمخفية بالكامل في السواد */
+        
+        #boss-cloak { width: 130px; height: 160px; background: #000000; border-radius: 30% 30% 10% 10%; margin-top: -10px; border-top: 15px solid #080706; } /* الوشاح والجسم الأسود */
+
+        #voice-text { color: #c4b5a2; font-size: 1.4rem; text-align: center; font-style: italic; max-width: 80%; text-shadow: 0 0 10px #000; margin-top: 20px; }
+        .flash-trigger { opacity: 1 !important; pointer-events: auto !important; }
+    </style>
+</head>
+<body>
+
+    <div id="credits-btn" onclick="showCredits()">i</div>
+
+    <div id="credits-popup" class="hidden">
+        <p>صناع ومطورو هذه اللعبة:</p>
+        <p style="color: #8c2720; margin-bottom: 2px;">المبرمج والمطور الرئيسي:</p>
+        <h2>محمد مساعد الكدري</h2>
+        <p style="color: #aa9c8a; margin-bottom: 2px; margin-top: 15px;">المساعد البرمجي الذكي:</p>
+        <h3>حمزة المساعد الذكاء الاصطناعي</h3>
+        <button class="btn" onclick="hideCredits()">إغلاق</button>
+    </div>
+
+    <div id="start-screen" class="screen">
+        <h1>القلعة المهجورة</h1>
+        <p>استيقظت لتجد نفسك محبوساً في غرفة غامضة داخل قلعة قديمة متهالكة.. استخدم سلاحك لتدمير القفل العادي على الباب واخرج لمواجهة ما ينتظرك في الظلام.</p>
+        <button class="btn" onclick="startGame()">ابدأ الهروب</button>
+    </div>
+
+    <div id="lose-screen" class="screen hidden">
+        <h1>لقد هلكت في القبو</h1>
+        <p>لم تكن سريعاً بما يكفي.. انهار القبو المظلم فوق رأسك ودفنت تحت الأأنقاض.</p>
+        <button class="btn" onclick="restartGame()">حاول مجدداً</button>
+    </div>
+
+    <div id="audio-disc-ui" class="hidden">
+        <div id="disc-text">🔊 تشغيل القرص المسجل...</div>
+        <div id="doctor-speech" style="color: #c4b5a2; font-size: 0.95rem;"></div>
+        <button class="btn" style="padding: 4px 15px; font-size: 0.8rem; margin-top: 8px;" onclick="closeDisc()">إغلاق</button>
+    </div>
+
+    <div id="jumpscare-overlay">
+        <div id="boss-silhouette">
+            <div id="boss-hat"></div>
+            <div id="boss-face">
+                <div id="boss-eye-left"></div>
+                <div id="boss-eye-right"></div>
+            </div>
+            <div id="boss-cloak"></div>
+        </div>
+        <div id="voice-text"></div>
+        <button id="end-btn" class="btn hidden" style="margin-top:20px;" onclick="restartGame()">العودة للبداية</button>
+    </div>
+
+    <div id="ui-layer">
+        <div id="objective">المهمة: تفقد القرص الموجود بجانبك، ثم أطلق على القفل العادي لتخرج!</div>
+        <div id="stats-ui">
+            <div id="timer-text" style="color: #aa9c8a;">المرحلة: 1</div>
+        </div>
+    </div>
+
+    <div id="joystick-container"><div id="joystick-knob"></div></div>
+    <div id="shoot-btn">إطلاق</div>
+    <div id="aim-touch-zone"></div>
+
+    <canvas id="game-canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        let gameState = "START";
+        let currentPhase = 1; 
+        let collapseTimer = 20; 
+        let discPlayed = false;
+
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+        function showCredits() { document.getElementById('credits-popup').classList.remove('hidden'); }
+        function hideCredits() { document.getElementById('credits-popup').classList.add('hidden'); }
+
+        function triggerDoctorDisc() {
+            if (currentPhase !== 1) return;
+            document.getElementById('audio-disc-ui').classList.remove('hidden');
+            let speech = "دكتور أ. د (تسجيل صوتي): إذا كنت تسمع هذا.. فأنت الآن عَالِق داخل الغرفة الحصينة في 'القلعة المهجورة'. تذكر، المخرج مغلق بقفل قديم متهالك، استخدم سلاحك لتدميره فوراً. لكن احذر.. لست وحدك هنا، كائنات الحبر تتحرك بالخارج، وعليك الوصول للقبو للحصول على الكتاب الأثري!";
+            document.getElementById('doctor-speech').innerText = speech;
+            discPlayed = true;
+        }
+        function closeDisc() {
+            document.getElementById('audio-disc-ui').classList.add('hidden');
+            document.getElementById('objective').innerText = "المهمة: أطلق النار على قفل الباب الخشبي العادي (العمود البني) للخروج من غرفتك!";
+        }
+
+        let map = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,0,0,0,0,5,1],
+            [1,0,1,0,1,0,1,1,1,1,1,0,1,1,1,1],
+            [1,0,1,0,0,0,1,4,1,0,1,0,0,0,0,1], 
+            [1,0,1,1,1,1,1,0,1,0,1,1,1,1,0,1],
+            [1,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1],
+            [1,1,1,1,1,2,1,1,1,1,1,1,0,1,0,1], 
+            [1,0,0,6,1,0,1,0,0,0,0,1,0,1,0,1], 
+            [1,0,1,0,1,0,1,0,1,1,0,1,0,1,0,1],
+            [1,0,1,0,0,0,0,0,1,0,0,0,0,0,3,1], 
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+        const mapWidth = map[0].length; const mapHeight = map.length; const tileSize = 64;
+
+        let player = { x: 2.5 * tileSize, y: 8.5 * tileSize, angle: -Math.PI / 2, fov: Math.PI / 3, speed: 2.2, turnSpeed: 0.04 };
+        let inkCreatures = [
+            { x: 8.5 * tileSize, y: 1.5 * tileSize, active: false },
+            { x: 11.5 * tileSize, y: 3.5 * tileSize, active: false },
+            { x: 5.5 * tileSize, y: 5.5 * tileSize, active: false }
+        ];
+        let boss = { x: 13.5 * tileSize, y: 2.5 * tileSize, active: false };
+
+        const keys = { w: false, s: false, a: false, d: false };
+        window.addEventListener('keydown', (e) => {
+            if(e.key === 'w' || e.key === 'ArrowUp') keys.w = true; if(e.key === 's' || e.key === 'ArrowDown') keys.s = true;
+            if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = true; if(e.key === 'd' || e.key === 'ArrowRight') keys.d = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if(e.key === 'w' || e.key === 'ArrowUp') keys.w = false; if(e.key === 's' || e.key === 'ArrowDown') keys.s = false;
+            if(e.key === 'a' || e.key === 'ArrowLeft') keys.a = false; if(e.key === 'd' || e.key === 'ArrowRight') keys.d = false;
+        });
+
+        let moveX = 0, moveY = 0, joystickActive = false;
+        const knob = document.getElementById('joystick-knob');
+        const container = document.getElementById('joystick-container');
+        container.addEventListener('touchstart', () => { joystickActive = true; });
+        window.addEventListener('touchmove', (e) => {
+            if (!joystickActive) return;
+            let touch = e.touches[0]; let rect = container.getBoundingClientRect();
+            let cx = rect.left + rect.width / 2; let cy = rect.top + rect.height / 2;
+            let dx = touch.clientX - cx; let dy = touch.clientY - cy; let dist = Math.hypot(dx, dy);
+            if (dist > 30) { dx = (dx / dist) * 30; dy = (dy / dist) * 30; }
+            knob.style.transform = `translate(${dx}px, ${dy}px)`; moveX = dx / 30; moveY = dy / 30;
+        });
+        window.addEventListener('touchend', () => { joystickActive = false; moveX = 0; moveY = 0; knob.style.transform = `translate(0px, 0px)`; });
+
+        const aimZone = document.getElementById('aim-touch-zone');
+        let lastTouchX = null;
+        aimZone.addEventListener('touchstart', (e) => { lastTouchX = e.touches[0].clientX; });
+        aimZone.addEventListener('touchmove', (e) => {
+            if (lastTouchX !== null) { let dx = e.touches[0].clientX - lastTouchX; player.angle += dx * 0.005; lastTouchX = e.touches[0].clientX; }
+        });
+        aimZone.addEventListener('touchend', () => { lastTouchX = null; });
+
+        let bullets = [];
+        document.getElementById('shoot-btn').addEventListener('touchstart', fireBullet);
+        window.addEventListener('click', (e) => { if(gameState === "PLAYING" && e.clientX > 150) fireBullet(); });
+        function fireBullet() { bullets.push({ x: player.x, y: player.y, angle: player.angle, speed: 8 }); }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('lose-screen').classList.add('hidden');
+            document.getElementById('audio-disc-ui').classList.add('hidden');
+            document.getElementById('credits-btn').classList.add('hidden');
+            document.getElementById('jumpscare-overlay').classList.remove('flash-trigger');
+            document.getElementById('end-btn').classList.add('hidden');
+            gameState = "PLAYING"; currentPhase = 1; collapseTimer = 20; discPlayed = false;
+            player.x = 2.5 * tileSize; player.y = 8.5 * tileSize; player.angle = -Math.PI / 2;
+            map[6][5] = 2; map[7][3] = 6; map[3][7] = 4; bullets = [];
+            inkCreatures.forEach(c => c.active = false); boss.active = false;
+            document.getElementById('objective').innerText = "المهمة: تفقد القرص الموجود بجانبك (العمود الأزرق)، ثم أطلق على القفل!";
+            document.getElementById('timer-text').innerText = `المرحلة: 1`;
+        }
+        function restartGame() { document.getElementById('credits-btn').classList.remove('hidden'); startGame(); }
+
+        function updateUI() {
+            let objText = "";
+            if(currentPhase === 2) objText = "المهمة: تملص من كائنات الحبر الثلاثة واذهب إلى مدخل القبو السفلي (العمود الرمادي)!";
+            else if(currentPhase === 3) objText = `خطر!! انهار القبو بسبب أخذ الكتاب! اخرج فوراً قبل انتهاء الوقت: ${Math.floor(collapseTimer)} ثانية!`;
+            else if(currentPhase === 4) objText = "المهمة الأخيرة: اصعد إلى سطح القلعة لمواجهة الكائن المسخ الأعور!";
+            document.getElementById('objective').innerText = objText;
+            document.getElementById('timer-text').innerText = `المرحلة: ${currentPhase}`;
+        }
+
+        function checkCollision(nx, ny) {
+            let gridX = Math.floor(nx / tileSize); let gridY = Math.floor(ny / tileSize);
+            if (gridX >= 0 && gridX < mapWidth && gridY >= 0 && gridY < mapHeight) {
+                let cell = map[gridY][gridX];
+                if (cell === 0) return true;
+                if (cell === 6 && currentPhase === 1) { triggerDoctorDisc(); return true; } 
+                if (cell === 3 && currentPhase === 2) { currentPhase = 3; updateUI(); return true; } 
+                if (cell === 4 && currentPhase === 3) { map[gridY][gridX] = 0; startCollapseCounter(); return true; } 
+                if (cell === 5 && currentPhase === 4) { triggerBossFight(); return false; } 
+            }
+            return false;
+        }
+
+        function startCollapseCounter() {
+            let interval = setInterval(() => {
+                if (gameState !== "PLAYING" || currentPhase !== 3) { clearInterval(interval); return; }
+                collapseTimer -= 0.5; updateUI();
+                if (collapseTimer <= 0) { gameState = "LOSE"; document.getElementById('lose-screen').classList.remove('hidden'); clearInterval(interval); }
+            }, 500);
+        }
+
+        function triggerBossFight() {
+            gameState = "BOSS_SCENE";
+            document.getElementById('jumpscare-overlay').classList.add('flash-trigger');
+            let speech = [
+                " * يظهر المسخ الأعور بعباءته السوداء وقبعته الطويلة من وسط ظلام الحبر الحالك.. *",
+                "المسخ الأعور (بدبلجة مرعبة): لَمْ يَحِنْ هَذَا الوَقْتُ بَعْد.. سَتَبْقَى عَالِقاً فِي جَحِيمِ الحِبْرِ لِلأَبَد!"
+            ];
+            let line = 0; document.getElementById('voice-text').innerText = speech[line];
+            let dialogInterval = setInterval(() => {
+                line++;
+                if(line < speech.length) { document.getElementById('voice-text').innerText = speech[line]; } 
+                else { clearInterval(dialogInterval); document.getElementById('end-btn').classList.remove('hidden'); }
+            }, 3000);
+        }
+
+        function update() {
+            if (gameState !== "PLAYING") return;
+            let amtX = 0, amtY = 0;
+            if (keys.w) { amtX = Math.cos(player.angle) * player.speed; amtY = Math.sin(player.angle) * player.speed; }
+            if (keys.s) { amtX = -Math.cos(player.angle) * player.speed; amtY = -Math.sin(player.angle) * player.speed; }
+            if (keys.a) player.angle -= player.turnSpeed;
+            if (keys.d) player.angle += player.turnSpeed;
+            if (joystickActive) { let fs = -moveY * player.speed; amtX = Math.cos(player.angle) * fs; amtY = Math.sin(player.angle) * fs; player.angle += moveX * 0.03; }
+
+            if (checkCollision(player.x + amtX, player.y)) player.x += amtX;
+            if (checkCollision(player.x, player.y + amtY)) player.y += amtY;
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i]; b.x += Math.cos(b.angle) * b.speed; b.y += Math.sin(b.angle) * b.speed;
+                let bx = Math.floor(b.x / tileSize); let by = Math.floor(b.y / tileSize);
+
+                if (map[by] && map[by][bx] === 2 && currentPhase === 1) {
+                    map[by][bx] = 0; bullets.splice(i, 1);
+                    currentPhase = 2; inkCreatures.forEach(c => c.active = true);
+                    map[7][3] = 0; 
+                    updateUI(); continue;
+                }
+                if (!map[by] || map[by][bx] === 1) bullets.splice(i, 1);
+            }
+
+            if (currentPhase === 3 && Math.floor(player.x/tileSize) === 14 && Math.floor(player.y/tileSize) === 9) {
+                currentPhase = 4; boss.active = true; updateUI();
+            }
+        }
+
+        function render3D() {
+            ctx.fillStyle = currentPhase === 3 ? "#1c0d0a" : "#0e0b08"; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height / 2);
+            ctx.fillStyle = "#0a0806"; ctx.fillRect(0, canvas.height / 2, canvas.width, canvas.height);
+
+            const numRays = canvas.width; let startAngle = player.angle - player.fov / 2;
+            let depthBuffer = new Array(numRays);
+
+            for (let i = 0; i < numRays; i++) {
+                let rayAngle = startAngle + (i / numRays) * player.fov;
+                let distance = 0; let hitWall = false; let wallType = 0;
+                let cos = Math.cos(rayAngle); let sin = Math.sin(rayAngle);
+
+                while (!hitWall && distance < 400) {
+                    distance += 1.5;
+                    let cx = Math.floor((player.x + cos * distance) / tileSize);
+                    let cy = Math.floor((player.y + sin * distance) / tileSize);
+                    if (cx < 0 || cx >= mapWidth || cy < 0 || cy >= mapHeight) { hitWall = true; distance = 400; }
+                    else if (map[cy][cx] > 0) { hitWall = true; wallType = map[cy][cx]; }
+                }
+
+                let correctedDist = distance * Math.cos(rayAngle - player.angle);
+                depthBuffer[i] = correctedDist;
+                let wallHeight = (tileSize * canvas.height) / correctedDist;
+                let opacity = Math.max(0, 1 - (correctedDist / 350));
+
+                if (wallType === 1) ctx.fillStyle = `rgba(32, 26, 22, ${opacity})`; 
+                else if (wallType === 2) ctx.fillStyle = `rgba(100, 65, 40, ${opacity})`; 
+                else if (wallType === 3 || wallType === 5) ctx.fillStyle = `rgba(50, 50, 55, ${opacity})`; 
+                else if (wallType === 4) ctx.fillStyle = `rgba(160, 110, 40, ${opacity})`; 
+                else if (wallType === 6) ctx.fillStyle = `rgba(0, 100, 200, ${opacity})`; 
+
+                ctx.fillRect(i, (canvas.height - wallHeight) / 2, 1, wallHeight);
+            }
+
+            if (currentPhase === 2) {
+                inkCreatures.forEach(c => {
+                    let ex = c.x - player.x; let ey = c.y - player.y;
+                    let spriteAngle = Math.atan2(ey, ex) - player.angle;
+                    while (spriteAngle < -Math.PI) spriteAngle += 2 * Math.PI; while (spriteAngle > Math.PI) spriteAngle -= 2 * Math.PI;
+                    let dist = Math.hypot(ex, ey);
+
+                    if (dist > 10 && dist < 350 && Math.abs(spriteAngle) < player.fov) {
+                        let sh = (tileSize * canvas.height) / dist; let sw = sh / 1.5;
+                        let sx = (canvas.width / 2) + Math.tan(spriteAngle) * (canvas.width / 2) - (sw / 2);
+                        let sy = (canvas.height - sh) / 2; let opacity = Math.max(0, 1 - (dist / 350));
+
+                        for (let x = 0; x < sw; x++) {
+                            let px = Math.floor(sx + x);
+                            if (px >= 0 && px < canvas.width && dist < depthBuffer[px]) {
+                                ctx.fillStyle = `rgba(5, 5, 5, ${opacity})`; ctx.fillRect(px, sy, 1, sh);
+                                ctx.fillStyle = `rgba(230, 230, 230, ${opacity * 0.7})`; ctx.fillRect(px, sy + (sh * 0.15), 1, sh * 0.05);
+                            }
+                        }
+                    }
+                });
+            }
+
+            ctx.fillStyle = "rgba(196, 181, 162, 0.4)"; ctx.fillRect(canvas.width / 2 - 3, canvas.height / 2 - 3, 6, 6);
+            let vignette = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, canvas.width / 3, canvas.width / 2, canvas.height / 2, canvas.width / 1.1);
+            vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(4, 3, 2, 0.97)');
+            ctx.fillStyle = vignette; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function gameLoop() { update(); render3D(); requestAnimationFrame(gameLoop); }
+        gameLoop();
+    </script>
+</body>
+</html>
