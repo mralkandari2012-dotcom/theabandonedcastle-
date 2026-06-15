@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>لعبة محمد مساعد الكندري - النسخة المحدثة بالتخزين التلقائي</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        
+        canvas {
+            border: 2px solid #555;
+            background-color: #000;
+            max-width: 95vw;
+            max-height: 42vh;
+            margin-top: 10px;
+            display: block;
+        }
+
+        .controls-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            width: 100%;
+            margin-top: 15px;
+            z-index: 99;
+        }
+
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background-color: #1a1a1a;
+            border: 3px solid #ffcc00;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 10px rgba(255, 204, 0, 0.2);
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+
+        .control-btn:active {
+            background-color: #ffcc00;
+            color: #000;
+        }
+
+        .settings-panel {
+            width: 92%;
+            border: 2px solid #ffcc00;
+            border-radius: 8px;
+            background-color: #050505;
+            margin-top: 15px;
+            padding: 10px;
+            color: white;
+            box-sizing: border-box;
+            z-index: 99;
+        }
+
+        .settings-title {
+            font-size: 15px;
+            font-weight: bold;
+            color: #ffcc00;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+
+        .dev-btn {
+            width: 100%;
+            background-color: #111;
+            border: 1px solid #ffcc00;
+            color: #ffcc00;
+            padding: 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 14px;
+            cursor: pointer;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div class="controls-container">
+        <div class="control-btn" id="fireBtn">🔥</div>
+        <div class="control-btn" id="shieldBtn">درع</div>
+        <div class="control-btn" id="rightBtn">▶</div>
+        <div class="control-btn" id="leftBtn">◀</div>
+    </div>
+
+    <div class="settings-panel">
+        <div class="settings-title">⚙️ الإعدادات / Settings</div>
+        <button class="dev-btn" id="developerBtn">عرض المطورين</button>
+    </div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    window.addEventListener('touchstart', function(e) { if(e.cancelable) e.preventDefault(); }, {passive: false});
+
+    let currentStage = 1; 
+    let gameStarted = false;
+
+    const imagesLoaded = { player: false, skull: false, masakh: false, bg1: false, bg2: false, bg3: false };
+    const totalImages = Object.keys(imagesLoaded).length;
+    let loadedCount = 0;
+
+    function checkAndStartGame() {
+        if (loadedCount === totalImages && !gameStarted) {
+            gameStarted = true;
+            draw();
+        }
+    }
+
+    function setupSmartImage(imgObj, src, key) {
+        imgObj.crossOrigin = "anonymous";
+        
+        const cachedData = localStorage.getItem("img_cache_" + key);
+        if (cachedData) {
+            imgObj.src = cachedData;
+        } else {
+            imgObj.src = src;
+        }
+
+        imgObj.onload = () => {
+            imagesLoaded[key] = true;
+            loadedCount++;
+            
+            if (!cachedData) {
+                try {
+                    const tempCanvas = document.createElement("canvas");
+                    tempCanvas.width = imgObj.width;
+                    tempCanvas.height = imgObj.height;
+                    const tempCtx = tempCanvas.getContext("2d");
+                    tempCtx.drawImage(imgObj, 0, 0);
+                    const dataURL = tempCanvas.toDataURL("image/jpeg");
+                    localStorage.setItem("img_cache_" + key, dataURL);
+                } catch (e) {
+                    console.log("تعذر التخزين التلقائي.");
+                }
+            }
+            checkAndStartGame();
+        };
+
+        imgObj.onerror = () => {
+            loadedCount++;
+            checkAndStartGame();
+        }; 
+    }
+
+    const imgPlayer = new Image();       setupSmartImage(imgPlayer, "https://i.postimg.cc/SNgf7Z28/Screenshot-20260612-212939-com-openai-chatgpt-Main-Activity.jpg", "player"); 
+    const imgHundredSkull = new Image(); setupSmartImage(imgHundredSkull, "https://i.postimg.cc/43WGJRmy/Screenshot-20260612-213752-com-openai-chatgpt-Main-Activity.jpg", "skull");
+    const imgAlMasakh = new Image();     setupSmartImage(imgAlMasakh, "https://i.postimg.cc/5H9jQB8q/Screenshot-20260612-214436-com-openai-chatgpt-Main-Activity.jpg", "masakh");
+    const imgBgStage1 = new Image();     setupSmartImage(imgBgStage1, "https://i.postimg.cc/3JCKwxJN/Screenshot-20260613-002515-com-hihonor-photos-Gallery-Main.jpg", "bg1");
+    const imgBgStage2 = new Image();     setupSmartImage(imgBgStage2, "https://i.postimg.cc/k46JMNBC/Screenshot-20260613-022748-com-openai-chatgpt-Main-Activity.jpg", "bg2");
+    const imgBgStage3 = new Image();     setupSmartImage(imgBgStage3, "https://i.postimg.cc/63vKx9m2/Screenshot-20260613-002555-com-hihonor-photos-Gallery-Main.jpg", "bg3");
+
+    document.getElementById("developerBtn").onclick = function(e) {
+        e.preventDefault();
+        alert("المطور الرئيسي للعبة: محمد مساعد الكندري 🛠️");
+    };
+
+    const player = {
+        x: 50, y: 165, width: 75, height: 120, speed: 5, hp: 10, maxHp: 10,
+        isAttacking: false, isShielded: false, isFrozen: false, direction: 1,
+        shieldEnergy: 100, maxShieldEnergy: 100, shieldBroken: false,
+        currentState: "idle", animFrame: 0, animTimer: 0,
+        crop: {
+            idle:   [ { sx: 0, sy: 0, sw: 96, sh: 96 } ],
+            walk:   [ { sx: 0, sy: 0, sw: 96, sh: 96 }, { sx: 96, sy: 0, sw: 96, sh: 96 }, { sx: 192, sy: 0, sw: 96, sh: 96 }, { sx: 288, sy: 0, sw: 96, sh: 96 } ],
+            attack: [ { sx: 0, sy: 96, sw: 96, sh: 96 }, { sx: 96, sy: 96, sw: 96, sh: 96 } ],
+            shield: [ { sx: 0, sy: 192, sw: 96, sh: 96 } ]
+        }
+    };
+
+    let bullets = [];
+    let stage1Enemies = []; 
+
+    function spawnStage1Enemies() {
+        stage1Enemies = [
+            { x: 550, y: 185, width: 75, height: 100, hp: 3, speed: 1.4, alive: true, animFrame: 0, animTimer: 0 },
+            { x: 680, y: 185, width: 75, height: 100, hp: 3, speed: 1.7, alive: true, animFrame: 0, animTimer: 0 }
+        ];
+    }
+    spawnStage1Enemies();
+
+    const skullBoss = {
+        x: 520, y: 90, width: 220, height: 200, hp: 15, maxHp: 15, alive: true, speed: 2, 
+        tapeX: 220, tapeWidth: 35, tapeHeight: 20, isTapeCollected: false, dialogueActive: false, dialogueStep: 0,
+        isSpawned: false, animFrame: 0, animTimer: 0
+    };
+
+    const enemy = { 
+        x: 500, y: 60, width: 240, height: 230, hp: 10000, maxHp: 10000, speed: 1.6, alive: true, 
+        state: "lock_firing", stateTimer: 0, freezeTimer: 0, animFrame: 0, animTimer: 0
+    };
+
+    const skullDialogues = [
+        "صوت العلماء من الكاسيت: أنا أحد العلماء الذين قاموا بتطوير مصل للخلود.. قام بتمويلنا طلب منا صنع هذا المسخ.. مصل الخلود هذا كان لملياردير من أجل علاج ابنه، هذا ما كنا نظنه في البداية..",
+        "تابع الكاسيت: لاحقاً أثناء التجارب ومحاولاتنا لصناعة مصل للخلود.. وجدنا مادة غريبة للغاية تشبه الحبر، تمتلك القدرة على إنشاء كائن كامل لديه وعي وقدرات عديدة بمجرد سكب قليل منها على الأرض!",
+        "البطل: إذن هذا هو السر المرعب وراء هذا المسخ.. سأقضي عليه حتماً!"
+    ];
+
+    let moveLeft = false; let moveRight = false;
+
+    document.getElementById("leftBtn").addEventListener("touchstart", (e) => { e.preventDefault(); if(!player.isFrozen) { moveLeft = true; player.direction = -1; } });
+    document.getElementById("leftBtn").addEventListener("touchend", (e) => { e.preventDefault(); moveLeft = false; });
+    document.getElementById("rightBtn").addEventListener("touchstart", (e) => { e.preventDefault(); if(!player.isFrozen) { moveRight = true; player.direction = 1; } });
+    document.getElementById("rightBtn").addEventListener("touchend", (e) => { e.preventDefault(); moveRight = false; });
+
+    document.getElementById("fireBtn").addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        if (currentStage === 2 && skullBoss.dialogueActive) {
+            skullBoss.dialogueStep++;
+            if (skullBoss.dialogueStep >= skullDialogues.length) { skullBoss.dialogueActive = false; skullBoss.isSpawned = true; }
+            return;
+        }
+        if (player.isFrozen) return;
+        player.isAttacking = true;
+        bullets.push({ x: player.direction === 1 ? player.x + player.width : player.x - 5, y: player.y + 45, speed: 13 * player.direction, radius: 5 });
+    });
+    document.getElementById("fireBtn").addEventListener("touchend", (e) => { e.preventDefault(); player.isAttacking = false; });
+
+    document.getElementById("shieldBtn").addEventListener("touchstart", (e) => { e.preventDefault(); if(!player.isFrozen && !player.shieldBroken && player.shieldEnergy > 10) player.isShielded = true; });
+    document.getElementById("shieldBtn").addEventListener("touchend", (e) => { e.preventDefault(); player.isShielded = false; });
+
+    function resetGameToStart() {
+        currentStage = 1; player.x = 50; player.hp = player.maxHp; player.isFrozen = false; player.isShielded = false; player.isAttacking = false;
+        player.direction = 1; player.shieldEnergy = 100; player.shieldBroken = false;
+        bullets = []; spawnStage1Enemies(); skullBoss.alive = true; skullBoss.hp = skullBoss.maxHp; skullBoss.x = 550;
+        skullBoss.isTapeCollected = false; skullBoss.dialogueActive = false; skullBoss.dialogueStep = 0; skullBoss.isSpawned = false;
+        enemy.alive = true; enemy.hp = enemy.maxHp; enemy.state = "lock_firing";
+    }
+
+    function update() {
+        if (player.hp <= 0) { resetGameToStart(); return; }
+
+        if (player.isShielded) player.currentState = "shield";
+        else if (player.isAttacking) player.currentState = "attack";
+        else if (moveLeft || moveRight) player.currentState = "walk";
+        else player.currentState = "idle";
+
+        player.animTimer++;
+        if (player.animTimer >= 8) {
+            player.animFrame = (player.animFrame + 1) % player.crop[player.currentState].length;
+            player.animTimer = 0;
+        }
+
+        if (player.isShielded) { player.shieldEnergy -= 1.5; if (player.shieldEnergy <= 0) { player.shieldEnergy = 0; player.isShielded = false; player.shieldBroken = true; } }
+        else { if (player.shieldEnergy < player.maxShieldEnergy) { player.shieldEnergy += 0.5; if (player.shieldEnergy >= 20) player.shieldBroken = false; } }
+
+        if (!player.isFrozen && !skullBoss.dialogueActive) {
+            if (moveLeft && player.x > 0) player.x -= player.speed;
+            if (moveRight && player.x < canvas.width - player.width) player.x += player.speed;
+        }
+
+        if (player.x > canvas.width - player.width - 5) {
+            if (currentStage === 1 && stage1Enemies.every(e => !e.alive)) { currentStage = 2; player.x = 30; }
+            else if (currentStage === 2 && !skullBoss.alive && !skullBoss.dialogueActive) { currentStage = 3; player.x = 30; }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            bullets[i].x += bullets[i].speed;
+            if (bullets[i].x < 0 || bullets[i].x > canvas.width) { bullets.splice(i, 1); continue; }
+            
+            if (currentStage === 1) {
+                for (let e of stage1Enemies) {
+                    if (e.alive && bullets[i].x > e.x && bullets[i].x < e.x + e.width && bullets[i].y > e.y && bullets[i].y < e.y + e.height) {
+                        e.hp -= 1; bullets.splice(i, 1); if (e.hp <= 0) e.alive = false; break;
+                    }
+                }
+            }
+            if (currentStage === 2 && skullBoss.alive && skullBoss.isSpawned) {
+                if (bullets[i].x > skullBoss.x && bullets[i].x < skullBoss.x + skullBoss.width && bullets[i].y > skullBoss.y && bullets[i].y < skullBoss.y + skullBoss.height) {
+                    skullBoss.hp -= 1; bullets.splice(i, 1); if (skullBoss.hp <= 0) skullBoss.alive = false; continue;
+                }
+            }
+            if (currentStage === 3 && enemy.alive) {
+                if (bullets[i].x > enemy.x && bullets[i].x < enemy.x + enemy.width && bullets[i].y > enemy.y && bullets[i].y < enemy.y + enemy.height) {
+                    enemy.hp -= 250; bullets.splice(i, 1); 
+                    if (enemy.hp <= 0) enemy.alive = false;
+                    continue;
+                }
+            }
+        }
+
+        if (currentStage === 1) {
+            for (let e of stage1Enemies) {
+                if (e.alive) {
+                    e.animTimer++;
+                    if (e.animTimer >= 12) { e.animFrame = (e.animFrame + 1) % 4; e.animTimer = 0; }
+                    if (e.x > player.x + player.width) e.x -= e.speed; else if (e.x < player.x) e.x += e.speed;
+                    if (player.x + player.width >= e.x && player.x <= e.x + e.width && !player.isShielded) player.hp -= 0.05;
+                }
+            }
+        }
+
+        if (currentStage === 2) {
+            if (!skullBoss.isTapeCollected) { if (player.x + player.width >= skullBoss.tapeX && player.x <= skullBoss.tapeX + skullBoss.tapeWidth) { skullBoss.isTapeCollected = true; skullBoss.dialogueActive = true; } }
+            if (skullBoss.alive && skullBoss.isSpawned && !skullBoss.dialogueActive) {
+                skullBoss.animTimer++;
+                if (skullBoss.animTimer >= 10) { skullBoss.animFrame = (skullBoss.animFrame + 1) % 4; skullBoss.animTimer = 0; }
+                if (skullBoss.x > player.x + player.width) skullBoss.x -= skullBoss.speed;
+                if (player.x + player.width >= skullBoss.x && player.x <= skullBoss.x + skullBoss.width) { if (!player.isShielded) player.hp -= 0.15; }
+            }
+        }
+
+        if (currentStage === 3 && enemy.alive) {
+            enemy.animTimer++;
+            if (enemy.animTimer >= 12) { enemy.animFrame = (enemy.animFrame + 1) % 4; enemy.animTimer = 0; }
+            if (enemy.x > player.x + player.width) enemy.x -= enemy.speed;
+            if (player.x + player.width >= enemy.x && player.x <= enemy.x + enemy.width) { if (!player.isShielded) player.hp -= 0.2; }
+        }
+    }
+
+    function draw() {
+        if (!gameStarted) return;
+        
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        let activeBg = imgBgStage1; 
+        if (currentStage === 2) activeBg = imgBgStage2; 
+        if (currentStage === 3) activeBg = imgBgStage3;
+        ctx.drawImage(activeBg, 0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#1e1826"; ctx.fillRect(0, 285, canvas.width, 115); ctx.fillStyle = "#ffcc00"; ctx.fillRect(0, 283, canvas.width, 2);
+
+        if (currentStage === 2 && !skullBoss.isTapeCollected) { ctx.fillStyle = "#ffaa00"; ctx.fillRect(skullBoss.tapeX, 265, skullBoss.tapeWidth, skullBoss.tapeHeight); }
+
+        ctx.save();
+        let frames = player.crop[player.currentState];
+        let c = frames[player.animFrame % frames.length];
+        
+        if (player.direction === -1) {
+            ctx.translate(player.x + player.width, player.y); ctx.scale(-1, 1);
+            if (imagesLoaded.player) ctx.drawImage(imgPlayer, c.sx, c.sy, c.sw, c.sh, 0, 0, player.width, player.height);
+        } else {
+            if (imagesLoaded.player) ctx.drawImage(imgPlayer, c.sx, c.sy, c.sw, c.sh, player.x, player.y, player.width, player.height);
+        }
+        ctx.restore();
+
+        if (player.shieldEnergy < player.maxShieldEnergy) { ctx.fillStyle = player.shieldBroken ? "red" : "#ffcc00"; ctx.fillRect(player.x, player.y - 12, player.width, 5); }
+
+        for (let b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fillStyle = "#ffaa00"; ctx.fill(); }
+
+        if (currentStage === 1) {
+            for (let e of stage1Enemies) { 
+                if (e.alive) { 
+                    let enemyFrameX = (e.animFrame % 4) * 96;
+                    if (imagesLoaded.skull) ctx.drawImage(imgHundredSkull, enemyFrameX, 0, 96, 96, e.x, e.y, e.width, e.height); 
+                    ctx.fillStyle = "red"; ctx.fillRect(e.x, e.y - 10, e.width, 6); 
+                } 
+            }
+        }
+
+        if (currentStage === 2 && skullBoss.alive && skullBoss.isSpawned) {
+            let bossFrameX = (skullBoss.animFrame % 4) * 96;
+            if (imagesLoaded.skull) ctx.drawImage(imgHundredSkull, bossFrameX, 0, 96, 96, skullBoss.x, skullBoss.y, skullBoss.width, skullBoss.height); 
+            ctx.fillStyle = "red"; ctx.fillRect(skullBoss.x, skullBoss.y - 15, (skullBoss.width * (skullBoss.hp / skullBoss.maxHp)), 6);
+        }
+
+        if (currentStage === 3 && enemy.alive) {
+            let masakhFrameX = (enemy.animFrame % 4) * 96;
+            if (imagesLoaded.masakh) ctx.drawImage(imgAlMasakh, masakhFrameX, 0, 96, 96, enemy.x, enemy.y, enemy.width, enemy.height);
+            ctx.fillStyle = "red"; ctx.fillRect(enemy.x, enemy.y - 15, (enemy.width * (enemy.hp / enemy.maxHp)), 6);
+        }
+
+        if (currentStage === 2 && skullBoss.dialogueActive) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.95)"; ctx.fillRect(30, 170, 740, 110); ctx.strokeStyle = "#ffcc00"; ctx.lineWidth = 2; ctx.strokeRect(30, 170, 740, 110); ctx.fillStyle = "#fff"; ctx.font = "bold 13px Arial"; ctx.textAlign = "right";
+            wrapText(ctx, skullDialogues[skullBoss.dialogueStep], 750, 195, 710, 20); ctx.fillStyle = "#ffcc00"; ctx.font = "11px Arial"; ctx.fillText("اضغط 🔥 للمتابعة وسماع باقي الكاسيت...", 220, 270); ctx.textAlign = "left";
+        }
+
+        ctx.fillStyle = "#ffcc00"; ctx.font = "bold 13px Arial"; ctx.textAlign = "left";
+        let stageNames = ["", "غرفة السجن ⛓️", "ممر القلعة 🏰", "غرفة النيران 🔥"];
+        ctx.fillText(`المكان: ${stageNames[currentStage]}`, 20, 25); ctx.fillStyle = "#ffffff"; ctx.fillText(`طاقة البطل: `, 20, 48);
+        ctx.fillStyle = player.hp > 3 ? "#00ff00" : "red"; ctx.fillRect(100, 38, Math.max(0, 100 * (player.hp / player.maxHp)), 12);
+
+        if (currentStage === 3 && !enemy.alive) {
+            ctx.fillStyle = "#000000"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#ff3333"; ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
+            let finalText = "المسخ خلود المسخ لا ينتهي حتى عند النار وحش لا يعرف الموت.. انتهت اللعبة بنجاح واكتملت الأسطورة!";
+            wrapText(ctx, finalText, canvas.width / 2, 180, 700, 32); document.querySelector(".controls-container").style.display = "none"; return;
+        }
+
+        update(); requestAnimationFrame(draw);
+    }
+    
+    function wrapText(context, text, x, y, maxWidth, lineHeight) {
+        var words = text.split(' '); var line = '';
+        for(var n = 0; n < words.length; n++) {
+            var testLine = line + words[n] + ' '; var metrics = context.measureText(testLine);
+            if (metrics.width > maxWidth && n > 0) { context.fillText(line, x, y); line = words[n] + ' '; y += lineHeight; } else { line = testLine; }
+        }
+        context.fillText(line, x, y);
+    }
+</script>
+</body>
+</html>
